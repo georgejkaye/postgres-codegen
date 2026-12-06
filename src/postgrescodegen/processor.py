@@ -162,7 +162,11 @@ def copy_python_resources(
                 / relative_path
             )
             dest_path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(full_path, dest_path)
+            if (
+                not dest_path.exists()
+                or full_path.read_bytes() != dest_path.read_bytes()
+            ):
+                shutil.copyfile(full_path, dest_path)
 
 
 def process_register_types_file(
@@ -271,4 +275,48 @@ def process_all_script_files(
         python_source_root,
         output_code_module,
         generated_files + generated_py_typed_files,
+    )
+
+
+def process_changed_script_files(
+    resources_path: Path,
+    user_scripts_path: Path,
+    python_source_root: Path,
+    output_code_module: str,
+    roll_scripts: bool,
+    db_credentials: Optional[DbCredentials],
+    changed_files: set[Path],
+):
+    resolved_user_scripts_path = user_scripts_path.resolve()
+    changed_files = {path.resolve() for path in changed_files}
+
+    if roll_scripts and db_credentials is not None:
+        user_files = get_postgres_files_in_directory(user_scripts_path)
+        changed_types_or_views = any(
+            path.is_relative_to(resolved_user_scripts_path / "types")
+            or path.is_relative_to(resolved_user_scripts_path / "views")
+            for path in changed_files
+        )
+        if changed_types_or_views:
+            process_all_script_files(
+                resources_path,
+                user_scripts_path,
+                python_source_root,
+                output_code_module,
+                roll_scripts,
+                db_credentials,
+            )
+            return
+
+        function_files = {path.resolve() for path in user_files.function_files}
+        for script_file in sorted(changed_files & function_files):
+            run_in_script_file(db_credentials, script_file)
+
+    process_all_script_files(
+        resources_path,
+        user_scripts_path,
+        python_source_root,
+        output_code_module,
+        False,
+        None,
     )

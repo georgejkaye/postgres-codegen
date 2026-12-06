@@ -64,6 +64,8 @@ def write_python_file(
     output_path = output_root_path / f"{relative_module_path}.py"
     parent_directory = output_path.parent
     parent_directory.mkdir(parents=True, exist_ok=True)
+    if output_path.exists() and output_path.read_text() == file_contents:
+        return output_path
     print(f"Writing {module_name} to {output_path}")
     with open(output_path, "w+") as f:
         f.write(file_contents)
@@ -95,7 +97,7 @@ def create_py_typed_files_in_directory(
     generated_files: list[Path] = []
     for root, _, _ in os.walk(python_output_module_path):
         py_typed_file = Path(root) / "py.typed"
-        with open(py_typed_file, "w") as _:
-            pass
+        if not py_typed_file.exists():
+            py_typed_file.touch()
         generated_files.append(py_typed_file)
     return generated_files

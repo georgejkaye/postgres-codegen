@@ -72,6 +72,11 @@ poetry run python src/pythoncodegen \
 ```
 
 To regenerate the generated code whenever a script file is edited, use the `--watch` flag.
+The watcher waits for a one-second pause in `.sql` file changes before processing
+them, so a burst of editor save events triggers only one regeneration. With
+`--roll`, function-only changes are applied to the database individually;
+changes to types or views roll the full script set to preserve dependencies.
+Generated files whose contents have not changed are left untouched.
 
 ```sh
 poetry run python src/pythoncodegen \
